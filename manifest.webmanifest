@@ -1,0 +1,9 @@
+{
+  "name": "Проверка MacBook Pro",
+  "short_name": "Проверка Mac",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#101418",
+  "theme_color": "#101418",
+  "lang": "ru"
+}
