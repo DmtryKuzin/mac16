@@ -137,24 +137,6 @@
   }
   .back { margin-bottom: 8px; }
   .reset { margin-top: 8px; }
-  .qr-overlay {
-    position: fixed; inset: 0; z-index: 10;
-    background: rgba(0, 0, 0, 0.7);
-    display: flex; align-items: center; justify-content: center;
-    padding: 16px;
-  }
-  .qr-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 16px;
-    max-width: 340px; width: 100%;
-    text-align: center;
-  }
-  .qr-card h2 { font-size: 18px; margin: 0 0 10px; }
-  .qr-card img { width: 260px; height: 260px; background: white; border-radius: 8px; }
-  .qr-card p { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
-  .qr-card button { width: 100%; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -706,31 +688,6 @@ function copyShareLink(button) {
   }
 }
 
-function showShareQr() {
-  const url = location.origin + location.pathname + "#s=" + stateCode();
-  const overlay = el("div", "qr-overlay");
-  overlay.addEventListener("click", (event) => { if (event.target === overlay) overlay.remove(); });
-  const card = el("div", "qr-card");
-  card.append(el("h2", "", "Наведите камеру телефона"));
-  const img = document.createElement("img");
-  img.alt = "QR-код со ссылкой";
-  img.src = "https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=8&data=" + encodeURIComponent(url);
-  img.addEventListener("error", () => {
-    img.remove();
-    const fallback = el("p", "", "QR не загрузился — нет интернета. Скопируйте ссылку кнопкой выше и отправьте себе в мессенджере.");
-    card.insertBefore(fallback, card.querySelector("button"));
-  });
-  card.append(img);
-  const hint = el("p", "", "Камера телефона откроет этот сайт с вашим прогрессом и замечаниями. Снимок на момент нажатия, не синхронизация.");
-  card.append(hint);
-  const close = el("button", "", "Закрыть");
-  close.type = "button";
-  close.addEventListener("click", () => overlay.remove());
-  card.append(close);
-  overlay.append(card);
-  document.body.append(overlay);
-}
-
 function importFromHash() {
   const m = location.hash.match(/^#s=([\w-]+)$/);
   if (!m) return false;
@@ -853,12 +810,6 @@ function renderList() {
   share.style.marginTop = "10px";
   share.addEventListener("click", () => copyShareLink(share));
   stage.append(share);
-  const qr = el("button", "ghost", "QR-код для телефона");
-  qr.type = "button";
-  qr.style.width = "100%";
-  qr.style.marginTop = "10px";
-  qr.addEventListener("click", showShareQr);
-  stage.append(qr);
   const reset = el("button", "ghost reset", "Снять все галочки");
   reset.type = "button";
   reset.addEventListener("click", () => {
