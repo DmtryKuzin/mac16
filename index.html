@@ -661,6 +661,49 @@ function copyReport(button) {
   }
 }
 
+function stateCode() {
+  const json = JSON.stringify({ d: done, r: remarks });
+  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function copyShareLink(button) {
+  const url = location.origin + location.pathname + "#s=" + stateCode();
+  const finish = (ok) => {
+    button.textContent = ok ? "Ссылка скопирована" : "Не вышло";
+    setTimeout(() => { button.textContent = "Передать на другое устройство"; }, 2000);
+    if (!ok) alert(url);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => finish(true), () => finish(false));
+  } else {
+    const tmp = document.createElement("textarea");
+    tmp.value = url;
+    tmp.style.position = "fixed";
+    tmp.style.opacity = "0";
+    document.body.append(tmp);
+    tmp.select();
+    const ok = document.execCommand("copy");
+    tmp.remove();
+    finish(ok);
+  }
+}
+
+function importFromHash() {
+  const m = location.hash.match(/^#s=([\w-]+)$/);
+  if (!m) return false;
+  try {
+    const json = decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))));
+    const state = JSON.parse(json);
+    if (!state || typeof state !== "object") return false;
+    if (state.d && typeof state.d === "object") { done = state.d; saveDone(); }
+    if (state.r && typeof state.r === "object") { remarks = state.r; saveRemarks(); }
+    history.replaceState(null, "", location.origin + location.pathname);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 function stepById(id) {
   return STEPS.find((step) => step.id === id) || null;
 }
@@ -761,6 +804,12 @@ function renderList() {
   report.style.width = "100%";
   report.addEventListener("click", () => copyReport(report));
   stage.append(report);
+  const share = el("button", "ghost", "Передать на другое устройство");
+  share.type = "button";
+  share.style.width = "100%";
+  share.style.marginTop = "10px";
+  share.addEventListener("click", () => copyShareLink(share));
+  stage.append(share);
   const reset = el("button", "ghost reset", "Снять все галочки");
   reset.type = "button";
   reset.addEventListener("click", () => {
@@ -794,7 +843,9 @@ document.getElementById("back").addEventListener("click", () => {
   location.hash = "";
 });
 window.addEventListener("hashchange", render);
+const imported = importFromHash();
 render();
+if (imported) alert("Прогресс и замечания с другого устройства подхвачены.");
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   navigator.serviceWorker.register("./sw.js").catch(() => {});

@@ -1,4 +1,4 @@
-const CACHE = "mac-check-v28";
+const CACHE = "mac-check-v29";
 const ASSETS = ["./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
