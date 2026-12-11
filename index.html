@@ -91,6 +91,36 @@
   details.fold > summary::before { content: "▸  "; color: var(--muted); }
   details.fold[open] > summary::before { content: "▾  "; }
   details.fold .fold-body { padding: 0 14px 14px; }
+  details.note {
+    margin: 10px 0 0;
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+  }
+  details.note > summary {
+    cursor: pointer;
+    padding: 10px 12px;
+    font-size: 14px;
+    color: var(--muted);
+    list-style: none;
+  }
+  details.note > summary::-webkit-details-marker { display: none; }
+  details.note > summary::before { content: "▸  "; }
+  details.note[open] > summary::before { content: "▾  "; }
+  details.note.has-text > summary { color: var(--ink); font-weight: 600; }
+  details.note textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 72px;
+    margin: 0 0 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    resize: vertical;
+  }
   ol { margin: 0; padding-left: 1.2em; }
   li { margin: 8px 0; }
   pre {
@@ -120,6 +150,7 @@
   </div>
 <script>
 const STORAGE_KEY = "mac-check-list-v1";
+const REMARKS_KEY = "mac-remarks-v1";
 
 const STEPS = [
   {
@@ -558,6 +589,78 @@ function saveDone() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(done));
 }
 
+const NOTE_HINTS = {
+  info: "серийник, конфигурация, что не совпало с обещанным",
+  account: "чья учётка, включён ли «Найти Mac», пароли",
+  language: "какой язык был при включении, что переводили",
+  hardware: "порты, MagSafe, клавиши, динамики, камера — что смутило",
+  battery: "циклы, ёмкость %, состояние Normal",
+  kit: "какой блок в комплекте, 140W или нет",
+  look: "царапины, вмятины, пятна, следы влаги — где именно",
+  diag: "коды Apple Diagnostics, что непонятно",
+  pay: "торг: названная цена, скидка, ответы продавца"
+};
+
+function loadRemarks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REMARKS_KEY) || "");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+let remarks = loadRemarks();
+
+function saveRemarks() {
+  localStorage.setItem(REMARKS_KEY, JSON.stringify(remarks));
+}
+
+function buildReport() {
+  const now = new Date();
+  const lines = [];
+  lines.push("Отчёт по MacBook Pro 16 — " + now.toLocaleDateString("ru-RU") + " " + now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }));
+  lines.push("");
+  const skipped = [];
+  STEPS.forEach((step, index) => {
+    const text = (remarks[step.id] || "").trim();
+    if (done[step.id] && text) lines.push("⚠️ " + (index + 1) + ". " + step.title + "\n" + text.split("\n").map((l) => "   " + l).join("\n"));
+    else if (done[step.id]) lines.push("✅ " + (index + 1) + ". " + step.title);
+    else skipped.push((index + 1) + ". " + step.title);
+  });
+  if (skipped.length) {
+    lines.push("");
+    lines.push("Не пройдено (остановился или не дошёл):");
+    skipped.forEach((s) => lines.push("⛔ " + s));
+  } else {
+    lines.push("");
+    lines.push("Все шаги пройдены.");
+  }
+  return lines.join("\n");
+}
+
+function copyReport(button) {
+  const text = buildReport();
+  const finish = (ok) => {
+    button.textContent = ok ? "Скопировано" : "Не вышло, текст ниже";
+    setTimeout(() => { button.textContent = "Скопировать отчёт"; }, 2000);
+    if (!ok) alert(text);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => finish(true), () => finish(false));
+  } else {
+    const tmp = document.createElement("textarea");
+    tmp.value = text;
+    tmp.style.position = "fixed";
+    tmp.style.opacity = "0";
+    document.body.append(tmp);
+    tmp.select();
+    const ok = document.execCommand("copy");
+    tmp.remove();
+    finish(ok);
+  }
+}
+
 function stepById(id) {
   return STEPS.find((step) => step.id === id) || null;
 }
@@ -632,9 +735,32 @@ function renderList() {
     open.type = "button";
     open.addEventListener("click", () => { location.hash = step.id; });
     body.append(open);
+    const note = document.createElement("details");
+    note.className = "note";
+    const summaryText = (remarks[step.id] || "").trim();
+    if (summaryText) note.classList.add("has-text");
+    note.append(el("summary", "", summaryText ? "Замечания · " + (summaryText.split("\n")[0].slice(0, 40)) : "Замечания"));
+    const field = document.createElement("textarea");
+    field.placeholder = NOTE_HINTS[step.id] || "что смутило или непонятно";
+    field.value = remarks[step.id] || "";
+    field.addEventListener("input", () => {
+      remarks[step.id] = field.value;
+      saveRemarks();
+      const text = field.value.trim();
+      note.classList.toggle("has-text", !!text);
+      const label = text ? "Замечания · " + text.split("\n")[0].slice(0, 40) : "Замечания";
+      note.querySelector("summary").textContent = label;
+    });
+    note.append(field);
+    body.append(note);
     row.append(tick, body);
     stage.append(row);
   });
+  const report = el("button", "", "Скопировать отчёт");
+  report.type = "button";
+  report.style.width = "100%";
+  report.addEventListener("click", () => copyReport(report));
+  stage.append(report);
   const reset = el("button", "ghost reset", "Снять все галочки");
   reset.type = "button";
   reset.addEventListener("click", () => {
